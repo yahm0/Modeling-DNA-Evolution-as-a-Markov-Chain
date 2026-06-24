@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run model tests and rebuild figure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.12"
+
+      - uses: julia-actions/cache@v2
+
+      - name: Instantiate the pinned environment
+        run: julia --project -e 'using Pkg; Pkg.instantiate()'
+
+      - name: Run tests (asserts stationary = 1/4, eigenvalues, n* = 113)
+        run: julia --project test/runtests.jl
+
+      - name: Regenerate the convergence figure
+        run: julia --project scripts/make_figure.jl
+
+      - name: Upload the figure as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: convergence-figure
+          path: figures/convergence.png

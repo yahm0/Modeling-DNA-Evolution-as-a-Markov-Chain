@@ -1,0 +1,38 @@
+# Julia
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+/.julia/
+deps/deps.jl
+deps/build.log
+docs/build/
+docs/site/
+LocalPreferences.toml
+.CondaPkg/
+
+# Pluto autosave / backups
+*.jl.bak
+
+# Python / Jupyter junk
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+env/
+
+# Heavy / personal artifacts kept out of the public repo (link to them instead)
+*.mp4
+*.mov
+*.avi
+*.pptx
+*.key
+*.pdf
+*.docx
+*.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
