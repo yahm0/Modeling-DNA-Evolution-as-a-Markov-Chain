@@ -51,6 +51,7 @@ To rebuild the paper, run `latexmk -pdf jukes-cantor.tex` in `paper/`.
 | `notebooks/` | A Jupyter notebook and an interactive Pluto notebook, both using the module |
 | `test/runtests.jl` | Tests |
 | `scripts/` | Results and figures |
+| `matlab/check_paper.m` | Independent MATLAB check of the exact results (Symbolic Math Toolbox) |
 
 ## License
 
