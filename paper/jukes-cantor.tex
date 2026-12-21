@@ -27,7 +27,7 @@
 \begin{document}
 
 \begin{abstract}
-We study the Jukes--Cantor model of nucleotide substitution as a discrete-time Markov chain on four states. An explicit formula for the $n$-step transition probabilities gives the exact distance to the uniform distribution at every time. For a substitution rate of $0.01$ per generation to each other base, a site is within $0.01$ of uniform from generation $106$ onward; the usual eigenvalue estimate gives $113$. Inverting the same formula recovers the number of generations separating two sequences from the proportion of sites at which they differ. In simulations with $1000$ sites, the estimate is accurate up to about $40$ generations. By $120$ generations the sequences are nearly saturated, and the estimate does not exist for more than a third of the simulated data sets.
+We study the Jukes--Cantor model of nucleotide substitution as a discrete-time Markov chain on four states. An explicit formula for the $n$-step transition probabilities gives the exact distance to the uniform distribution at every time. For a substitution rate of $0.01$ per generation to each other base, a site is within $0.01$ of uniform from generation $106$ onward; the usual eigenvalue estimate gives $113$. When the rate is known, inverting the same formula recovers the number of generations between an ancestral sequence and its descendant from the proportion of sites at which they differ. In simulations with $1000$ sites, the estimate is accurate up to about $40$ generations. By $120$ generations the sequences are nearly saturated, and the estimate does not exist for more than a third of the simulated data sets.
 \end{abstract}
 
 \maketitle
@@ -161,7 +161,7 @@ The corresponding number of substitutions per site, $3\alpha\,\hat n(q)$, conver
 Solving \eqref{eq:q} for $\lambda^n$ gives $\lambda^n=1-\frac43q$, and $0<\lambda<1$, which yields \eqref{eq:nhat}. For the limit, $\ln(1-4\alpha)/(3\alpha)\to-\frac43$.
 \end{proof}
 
-The rate $\alpha$ and the time $n$ enter \eqref{eq:jc} only through $d$, so sequence data alone determine the number of substitutions and not the time. An estimate in generations needs a value of $\alpha$ from elsewhere. For two sequences with a common ancestor, each separated from it by $n$ generations, the same formulas hold with $2n$ in place of $n$, because $P$ is symmetric.
+The data depend on $\alpha$ and $n$ only through $(1-4\alpha)^n$, which is approximately $e^{-4\alpha n}$ when $\alpha$ is small. For small $\alpha$, sequence data alone therefore determine the number of substitutions per site, $3\alpha n$, but not $\alpha$ and $n$ separately. An estimate in generations needs a value of $\alpha$ from elsewhere. For two sequences with a common ancestor, each separated from it by $n$ generations, and evolving independently, the same formulas hold with $2n$ in place of $n$, because $P$ is symmetric.
 
 \begin{remark}
 If $L$ independent sites are observed, the proportion of differences has variance $q_n(1-q_n)/L$. A first-order expansion of \eqref{eq:nhat} gives the approximate standard deviation
