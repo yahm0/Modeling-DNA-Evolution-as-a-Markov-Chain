@@ -18,9 +18,11 @@ module JukesCantor
 
 using LinearAlgebra: I, eigen, eigvals
 using Printf: @printf, @sprintf
+using Random: AbstractRNG
 
 export BASES, jc_matrix, stationary, trajectory, distribution_at,
-       eigenvalues, slem, nstar, summary_table
+       eigenvalues, slem, nstar, exact_nstar, summary_table,
+       expected_difference, estimate_generations, jc_distance, simulate_differences
 
 "The four DNA bases, ordered to index rows/columns of the transition matrix."
 const BASES = ["A", "C", "G", "T"]
@@ -73,10 +75,67 @@ slem(α::Real) = abs(1 - 4α)
 """
     nstar(α, ε) -> Int
 
-Number of generations for the deviation from stationarity to fall below `ε`,
-`⌈ln ε / ln|1-4α|⌉`. With `α = 0.01`, `ε = 0.01` this is `113`.
+Eigenvalue bound on the convergence time: the first `n` with `|1-4α|ⁿ ≤ ε`. The deviation
+itself is `¾|1-4α|ⁿ`, so this is an upper bound; see [`exact_nstar`](@ref).
+With `α = 0.01`, `ε = 0.01` it is `113`.
 """
-nstar(α::Real, ε::Real) = ceil(Int, log(ε) / log(slem(α)))
+function nstar(α::Real, ε::Real)
+    check_rate(α)
+    0 < ε < 1 || throw(DomainError(ε, "tolerance must be between 0 and 1"))
+    return iszero(slem(α)) ? 1 : ceil(Int, log(ε) / log(slem(α)))
+end
+
+"""
+    exact_nstar(α, ε) -> Int
+
+First generation at which every base probability is within `ε` of ¼, starting from a known
+base: the smallest `n` with `¾|1-4α|ⁿ < ε`. With `α = 0.01`, `ε = 0.01` it is `106`.
+"""
+function exact_nstar(α::Real, ε::Real)
+    check_rate(α)
+    ε > 0 || throw(DomainError(ε, "tolerance must be positive"))
+    λ = slem(α)
+    ε > 3 / 4 && return 0
+    iszero(λ) && return 1
+    n = max(0, floor(Int, log(4ε / 3) / log(λ)))     # last n that may still be too early
+    while 3 / 4 * λ^n >= ε
+        n += 1
+    end
+    return n
+end
+
+# α = 0 never mutates, so it never converges; α > 1/3 makes a probability negative.
+check_rate(α) = 0 < α <= 1 / 3 || throw(DomainError(α, "need 0 < α ≤ 1/3"))
+
+"Probability that a site differs from its starting base after `n` generations."
+expected_difference(α::Real, n::Real) = 3 / 4 * (1 - (1 - 4α)^n)
+
+"""
+    estimate_generations(q, α) -> Float64
+
+Generations separating two sequences that differ at a proportion `q` of sites, for `α < ¼`.
+Returns `NaN` when `q ≥ ¾`, where the sequences are saturated and no estimate exists.
+"""
+estimate_generations(q::Real, α::Real) = q < 3 / 4 ? log(1 - 4q / 3) / log(1 - 4α) : NaN
+
+"Jukes-Cantor distance: expected substitutions per site in the continuous-time limit."
+jc_distance(q::Real) = q < 3 / 4 ? -3 / 4 * log(1 - 4q / 3) : NaN
+
+"Proportion of `sites` independent sites that differ from their start after `n` generations."
+function simulate_differences(rng::AbstractRNG, α::Real, n::Integer, sites::Integer)
+    differing = 0
+    for _ in 1:sites
+        base = 0
+        for _ in 1:n
+            u = rand(rng)
+            if u < 3α                                # mutate to one of the other three bases
+                base = mod(base + 1 + floor(Int, u / α), 4)
+            end
+        end
+        differing += base != 0
+    end
+    return differing / sites
+end
 
 """
     distribution_at(P, start, n) -> Vector{Float64}
@@ -121,7 +180,8 @@ function summary_table(α::Real, ε::Real)
     println(io, @sprintf("%-26s%20s", "", "Jukes-Cantor"))
     println(io, @sprintf("%-26s%20s", "stationary", "uniform 1/4"))
     println(io, @sprintf("%-26s%20.4f", "2nd eigenvalue (SLEM)", slem(α)))
-    println(io, @sprintf("%-26s%20d", "generations to stable", nstar(α, ε)))
+    println(io, @sprintf("%-26s%20d", "generations to stable", exact_nstar(α, ε)))
+    println(io, @sprintf("%-26s%20d", "eigenvalue bound", nstar(α, ε)))
     print(io, line)
     return String(take!(io))
 end

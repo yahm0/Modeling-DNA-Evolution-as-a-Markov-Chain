@@ -27,6 +27,12 @@ env/
 *.pptx
 *.key
 *.pdf
+!paper/*.pdf
+!figures/*.pdf
+paper/*
+!paper/*.tex
+!paper/*.bib
+!paper/*.pdf
 *.docx
 *.xlsx
 

@@ -22,14 +22,14 @@ jobs:
       - name: Instantiate the pinned environment
         run: julia --project -e 'using Pkg; Pkg.instantiate()'
 
-      - name: Run tests (asserts stationary = 1/4, eigenvalues, n* = 113)
+      - name: Check every number in the paper
         run: julia --project test/runtests.jl
 
-      - name: Regenerate the convergence figure
-        run: julia --project scripts/make_figure.jl
+      - name: Rebuild the figures
+        run: julia --project scripts/make_figures.jl
 
       - name: Upload the figure as a build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: convergence-figure
-          path: figures/convergence.png
+          name: figures
+          path: figures/
