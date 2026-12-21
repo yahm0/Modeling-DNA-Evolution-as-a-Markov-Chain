@@ -19,7 +19,7 @@ end
 # ╔═╡ e14d438b-1ce8-4d58-9813-ff2f923400ac
 md"""
 # DNA Site Evolution: Jukes-Cantor (interactive Pluto)
-### Topic 3A — discrete-time Markov chain on {A, C, G, T}
+### A discrete-time Markov chain on {A, C, G, T}
 
 One DNA site mutating between the four bases over generations, via the **Jukes-Cantor (1969)** model: the **stationary distribution** (long-run base frequencies) and the **rate of convergence** (generations to stabilize).
 
@@ -30,10 +30,14 @@ Everything below is **reactive** — every control feeds the matrix, eigenvalues
 """
 
 # ╔═╡ b17b6b7b-72fe-464a-96d3-7405dc0f7f11
-using LinearAlgebra, Printf, Plots, PlutoUI
-
-# ╔═╡ 3d18ffd7-f379-4c9f-bd5f-9701dbcfe545
-BASES = ["A", "C", "G", "T"]
+begin
+    # Activating the repo environment also turns off Pluto's own package manager.
+    import Pkg
+    Pkg.activate(joinpath(@__DIR__, ".."))
+    using Printf, Plots, PlutoUI
+    include(joinpath(@__DIR__, "..", "src", "JukesCantor.jl"))
+    using .JukesCantor
+end
 
 # ╔═╡ 9fcdc2d4-1377-4c8c-81d0-e215a67c4d57
 md"""
@@ -55,9 +59,7 @@ One site is a chain on {A, C, G, T}. **Markov property:** the next base depends 
 
 # ╔═╡ cfc0bddb-8529-452c-a770-2c3b154af3f5
 begin
-    jc_matrix(a) = [i == j ? 1 - 3a : a for i in 1:4, j in 1:4]
     P_jc = jc_matrix(α)
-    @assert all(P_jc .>= 0) && all(isapprox.(vec(sum(P_jc, dims = 2)), 1)) "rows must sum to 1"
     round.(P_jc, digits = 3)
 end
 
@@ -66,56 +68,31 @@ md"""
 ## 2 — Stationary distribution & rate of convergence
 **Stationary.** By symmetry `π = (¼,¼,¼,¼)`: each row of `P` maps a uniform vector to a uniform vector, so `πP = π`.
 
-**Convergence.** `P = (1−4α)·I + α·J`. Eigenvalues **1** and **(1−4α)** (×3). Deviations decay like `(1−4α)ⁿ`, so the **SLEM** is `|1−4α|` and generations to within `ε` is `n* = ln ε / ln|1−4α|`.
+**Convergence.** `P = (1−4α)·I + α·J`. Eigenvalues **1** and **(1−4α)** (×3). Deviations decay like `(1−4α)ⁿ`, so the **SLEM** is `|1−4α|` and the largest deviation is exactly `¾|1−4α|ⁿ`. `n*` is the first generation where it is below `ε`; dropping the ¾ gives the simpler bound `ln ε / ln|1−4α|`.
 """
 
 # ╔═╡ 3263255e-626c-4c5a-8d95-40c54404fb4e
 begin
-    function stationary(P)
-        F = eigen(Matrix(P'))
-        k = argmin(abs.(F.values .- 1))
-        s = real.(F.vectors[:, k])
-        return s ./ sum(s)
-    end
-
     π_jc = stationary(P_jc)
 
-    p_iter = let v = zeros(4)
-        v[findfirst(==(start_base), BASES)] = 1.0
-        for _ in 1:5000
-            v = P_jc' * v
-        end
-        v
-    end
-
-    eig   = sort(real.(eigvals(P_jc)), rev = true)
-    slem  = abs(1 - 4α)
-    nstar = ceil(Int, log(ε) / log(slem))
+    p_iter = distribution_at(P_jc, start_base, 5000)
+    eig = eigenvalues(P_jc)
+    n_star = exact_nstar(α, ε)
 
     println("stationary (eigenvector): ", round.(π_jc, digits = 4))
     println("stationary (iteration)  : ", round.(p_iter, digits = 4))
     println("eigenvalues: ", round.(eig, digits = 5), "   (1 and 1−4α = ", round(1 - 4α, digits = 5), " ×3)")
-    @printf("SLEM = %.4f;   n* (deviation < ε) = %d generations\n", slem, nstar)
+    @printf("SLEM = %.4f;   n* (deviation < ε) = %d generations;   bound = %d\n", slem(α), n_star, nstar(α, ε))
 end
 
 # ╔═╡ 3fd5315b-7e97-4459-87e2-d85d5e33caf6
 md"""
 ## 3 — Watch it converge
-Start at **$(start_base)** and track each base over generations. Every off-diagonal rate is the same `α`, so the three non-starting bases are **identical at every step** — they sit on top of one another. The dotted line marks **n\* ≈ $(nstar)**.
+Start at **$(start_base)** and track each base over generations. Every off-diagonal rate is the same `α`, so the three non-starting bases are **identical at every step** — they sit on top of one another. The dotted line marks **n\* = $(n_star)**.
 """
 
 # ╔═╡ 0c2c7fc1-5e9a-4369-99d5-0925745b6c92
 begin
-    function trajectory(P, start, n)
-        p = zeros(4); p[findfirst(==(start), BASES)] = 1.0
-        H = zeros(n + 1, 4); H[1, :] = p
-        for k in 1:n
-            p = P' * p
-            H[k + 1, :] = p
-        end
-        return H
-    end
-
     H   = trajectory(P_jc, start_base, n_generations)
     gen = 0:n_generations
     si  = findfirst(==(start_base), BASES)
@@ -126,7 +103,7 @@ begin
         color = :seagreen, legend = :right, size = (760, 440))
     plot!(plt, gen, H[:, others[1]]; label = other_label, lw = 3, color = :purple)
     hline!(plt, [0.25]; ls = :dash, color = :gray, label = "stationary = ¼")
-    vline!(plt, [nstar]; ls = :dot, color = :gray, label = "n* ≈ $nstar")
+    vline!(plt, [n_star]; ls = :dot, color = :gray, label = "n* = $n_star")
     xlabel!(plt, "generation n"); ylabel!(plt, "base probability")
     title!(plt, "Jukes-Cantor: every base relaxes to ¼"); ylims!(plt, 0, 1)
     plt
@@ -142,8 +119,7 @@ generation  n =  $(@bind n_show Slider(0:n_generations, default=0, show_value=tr
 
 # ╔═╡ 40feeafe-a105-40f7-8389-de560ca84e2e
 begin
-    e0 = zeros(4); e0[findfirst(==(start_base), BASES)] = 1.0
-    dist_n = (Matrix(P_jc')^n_show) * e0
+    dist_n = distribution_at(P_jc, start_base, n_show)
     bp = bar(BASES, dist_n; legend = false, ylims = (0, 1), color = :seagreen,
         title = "Base distribution at generation n = $n_show", ylabel = "probability", size = (560, 340))
     hline!(bp, [0.25]; ls = :dash, color = :gray)
@@ -155,24 +131,16 @@ md"""
 ## 5 — Summary
 - **Stationary:** uniform `(¼,¼,¼,¼)` — by symmetry every base ends equally likely.
 - **Speed:** the eigenvalue `1 − 4α` (the SLEM) sets the geometric decay rate; here SLEM = **$(round(abs(1-4α), digits=4))**.
-- **Time to stabilize:** about **$(nstar) generations** at α = $(α), ε = $(ε).
+- **Time to stabilize:** **$(n_star) generations** at α = $(α), ε = $(ε).
 - A single DNA site is an **ergodic** Markov chain (irreducible + aperiodic): it converges to a unique stationary distribution regardless of the starting base.
 """
 
 # ╔═╡ 188b5e1e-96ef-436e-8a8a-e616be927152
-begin
-    println("="^46)
-    @printf("%-26s%20s\n", "", "Jukes-Cantor")
-    @printf("%-26s%20s\n", "stationary", "uniform 1/4")
-    @printf("%-26s%20.4f\n", "2nd eigenvalue (SLEM)", 1 - 4α)
-    @printf("%-26s%20d\n", "generations to stable", nstar)
-    println("="^46)
-end
+println(summary_table(α, ε))
 
 # ╔═╡ Cell order:
 # ╟─e14d438b-1ce8-4d58-9813-ff2f923400ac
 # ╠═b17b6b7b-72fe-464a-96d3-7405dc0f7f11
-# ╠═3d18ffd7-f379-4c9f-bd5f-9701dbcfe545
 # ╟─9fcdc2d4-1377-4c8c-81d0-e215a67c4d57
 # ╟─7f66edcd-169e-478f-a469-744938da93e7
 # ╠═cfc0bddb-8529-452c-a770-2c3b154af3f5
